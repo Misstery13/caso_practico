@@ -24,11 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
         );
 
         // 404 genérico: no revela nombres internos de modelos.
-        $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) => $request->is('api/*')
+        $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) => $request->is('api', 'api/*')
             ? response()->json(['message' => 'Recurso no encontrado.'], 404)
             : null);
     })->create();
