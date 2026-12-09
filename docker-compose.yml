@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pedidos
+      POSTGRES_USER: laravel
+      POSTGRES_PASSWORD: secret
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "laravel", "-d", "pedidos"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    volumes: [./backend:/app]
+    ports: ["8000:8000"]
+    # Primer arranque desde un clon limpio: instala dependencias y crea .env + APP_KEY.
+    command: >
+      sh -c "composer install --no-interaction --no-progress &&
+             ([ -f .env ] || (cp .env.example .env && php artisan key:generate)) &&
+             php artisan migrate --force &&
+             php artisan serve --host=0.0.0.0 --port=8000"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8000/up') ? 0 : 1);"]
+      interval: 5s
+      retries: 60
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Worker de Laravel Queues: procesa las notificaciones en segundo plano.
+  queue:
+    build: .
+    volumes: [./backend:/app]
+    command: php artisan queue:work --tries=3
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+
+volumes:
+  pgdata:
