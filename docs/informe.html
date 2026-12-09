@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caso Práctico: Backend de pedidos con Laravel y PostgreSQL</title>
+<style>
+  body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:11pt;line-height:1.5;margin:0}
+  h1{font-size:24pt;margin:0 0 8px;color:#1e3a8a}
+  h2{font-size:15pt;color:#1e3a8a;border-bottom:2px solid #1e3a8a;padding-bottom:3px;margin-top:22px;break-after:avoid}
+  h3{font-size:11.5pt;margin:16px 0 4px;color:#111827;break-after:avoid}
+  p{margin:6px 0}
+  code{font-family:Consolas,monospace;background:#eef2f7;padding:1px 4px;border-radius:3px;font-size:9.5pt}
+  table{border-collapse:collapse;width:100%;margin:8px 0;font-size:9.5pt}
+  th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;vertical-align:top}
+  th{background:#e0e7ff}
+  .portada{height:250mm;display:flex;flex-direction:column;justify-content:center;break-after:page}
+  .portada .sub{font-size:14pt;color:#374151;margin-bottom:40px}
+  .portada .dato{font-size:11.5pt;margin:4px 0}
+  .ev{break-inside:avoid;margin-bottom:14px}
+  .ev img{width:100%;border-radius:6px}
+  .ev p{font-size:10pt;color:#4b5563}
+  .diagrama{width:100%;margin:10px 0}
+  .nobreak{break-inside:avoid}
+  ol li,ul li{margin:2px 0}
+</style>
+</head>
+<body>
+
+<div class="portada">
+  <h1>Caso Práctico: Desarrollo integral del backend para procesar flujos de trabajo específicos</h1>
+  <div class="sub">Sistema de procesamiento de pedidos en línea · Laravel 13 + PostgreSQL 17 · Arquitectura SaaS multitenant</div>
+  <div class="dato"><b>Estudiante:</b> Diana Melena</div>
+  <div class="dato"><b>Unidad:</b> U3 · Tarea 4</div>
+  <div class="dato"><b>Fecha:</b> 09/12/2026</div>
+  <div class="dato"><b>Repositorio:</b> <a href="https://github.com/Misstery13/caso_practico">https://github.com/Misstery13/caso_practico</a></div>
+</div>
+
+<h2>1. Objetivo</h2>
+<p>Construir el motor transaccional de una plataforma SaaS de pedidos en línea donde varias empresas cliente (<i>tenants</i>) comparten una única instancia de la aplicación con <b>aislamiento estricto de datos</b>. El backend expone una API RESTful sin estado que recibe pedidos, valida el inventario, procesa el pago, avanza el pedido por una máquina de estados y notifica al cliente de forma asíncrona.</p>
+
+<h2>2. Arquitectura</h2>
+<p>Se aplica una API desacoplada (variante moderna de MVC): Laravel actúa como controlador central, la vista queda delegada a un frontend SPA y la comunicación es exclusivamente JSON. PostgreSQL garantiza transacciones ACID e integridad referencial.</p>
+<svg class="diagrama" viewBox="0 0 900 250" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="13">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1e3a8a"/></marker></defs>
+  <rect x="10" y="90" width="110" height="60" rx="6" fill="#f3f4f6" stroke="#374151"/>
+  <text x="65" y="117" text-anchor="middle">Cliente SPA</text><text x="65" y="135" text-anchor="middle" font-size="11" fill="#6b7280">JSON + Bearer</text>
+  <line x1="120" y1="120" x2="160" y2="120" stroke="#1e3a8a" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="165" y="20" width="560" height="210" rx="8" fill="#eef2ff" stroke="#1e3a8a" stroke-width="2"/>
+  <text x="445" y="42" text-anchor="middle" font-weight="bold" fill="#1e3a8a">Backend Laravel</text>
+  <g font-size="12">
+    <rect x="180" y="70" width="95" height="55" rx="5" fill="#fff" stroke="#1e3a8a"/><text x="227" y="93" text-anchor="middle">auth:sanctum</text><text x="227" y="110" text-anchor="middle" font-size="10" fill="#6b7280">401</text>
+    <rect x="290" y="70" width="95" height="55" rx="5" fill="#fff" stroke="#1e3a8a"/><text x="337" y="93" text-anchor="middle">tenant</text><text x="337" y="110" text-anchor="middle" font-size="10" fill="#6b7280">403 · contexto</text>
+    <rect x="400" y="70" width="100" height="55" rx="5" fill="#fff" stroke="#1e3a8a"/><text x="450" y="93" text-anchor="middle">Pedido</text><text x="450" y="110" text-anchor="middle">Controller</text>
+    <rect x="515" y="70" width="95" height="55" rx="5" fill="#fff" stroke="#1e3a8a"/><text x="562" y="93" text-anchor="middle">Pedido</text><text x="562" y="110" text-anchor="middle">Service</text>
+    <rect x="625" y="70" width="90" height="55" rx="5" fill="#fff" stroke="#1e3a8a"/><text x="670" y="93" text-anchor="middle">Eloquent</text><text x="670" y="110" text-anchor="middle" font-size="10" fill="#6b7280">scope tenant</text>
+    <rect x="515" y="160" width="200" height="50" rx="5" fill="#fff" stroke="#1e3a8a" stroke-dasharray="4 3"/><text x="615" y="182" text-anchor="middle">Job NotificarPedido</text><text x="615" y="199" text-anchor="middle" font-size="10" fill="#6b7280">worker de colas (asíncrono)</text>
+  </g>
+  <g stroke="#1e3a8a" stroke-width="1.5" marker-end="url(#a)">
+    <line x1="275" y1="97" x2="288" y2="97"/><line x1="385" y1="97" x2="398" y2="97"/><line x1="500" y1="97" x2="513" y2="97"/><line x1="610" y1="97" x2="623" y2="97"/>
+    <line x1="562" y1="125" x2="562" y2="158"/>
+  </g>
+  <line x1="725" y1="120" x2="775" y2="120" stroke="#1e3a8a" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M780 80 v80 a50 14 0 0 0 100 0 v-80" fill="#f3f4f6" stroke="#374151"/><ellipse cx="830" cy="80" rx="50" ry="14" fill="#e5e7eb" stroke="#374151"/>
+  <text x="830" y="125" text-anchor="middle">PostgreSQL</text><text x="830" y="142" text-anchor="middle" font-size="11" fill="#6b7280">ACID</text>
+</svg>
+<table>
+  <tr><th>Capa</th><th>Tecnología</th><th>Responsabilidad</th></tr>
+  <tr><td>API</td><td>Laravel 13 (PHP 8.4)</td><td>Enrutamiento, validación, lógica de negocio</td></tr>
+  <tr><td>Autenticación</td><td>Laravel Sanctum</td><td>Tokens stateless enviados en el header <code>Authorization: Bearer</code></td></tr>
+  <tr><td>Persistencia</td><td>PostgreSQL 17 + Eloquent ORM</td><td>Transacciones ACID, claves foráneas, restricciones CHECK</td></tr>
+  <tr><td>Procesos diferidos</td><td>Laravel Queues (driver database)</td><td>Notificaciones al cliente sin bloquear la respuesta HTTP</td></tr>
+  <tr><td>Infraestructura</td><td>Docker Compose</td><td>Servicios <code>db</code>, <code>app</code> y <code>queue</code> reproducibles</td></tr>
+</table>
+
+<h2>3. Modelo de datos</h2>
+<p>Esquema normalizado con relaciones 1:N resueltas mediante claves foráneas y una tabla puente para la relación N:M entre pedidos y productos. El dinero usa <code>NUMERIC(12,2)</code> (tipado exacto, sin errores de coma flotante).</p>
+<table>
+  <tr><th>Tabla</th><th>Campos principales</th><th>Relaciones / restricciones</th></tr>
+  <tr><td><b>tenants</b></td><td>id, nombre</td><td>Empresa cliente de la plataforma</td></tr>
+  <tr><td><b>users</b></td><td>id, tenant_id, name, email, password</td><td>FK → tenants (1:N)</td></tr>
+  <tr><td><b>productos</b></td><td>id, tenant_id, nombre, precio, stock</td><td>FK → tenants · CHECK stock ≥ 0, precio ≥ 0</td></tr>
+  <tr><td><b>pedidos</b></td><td>id, tenant_id, user_id, estado, total</td><td>FK → tenants, users · CHECK estado válido · índice (tenant_id, estado)</td></tr>
+  <tr><td><b>pedido_items</b></td><td>id, pedido_id, producto_id, cantidad, precio_unitario</td><td>Tabla puente pedido ↔ producto · CHECK cantidad &gt; 0 · único (pedido_id, producto_id)</td></tr>
+</table>
+<p>El esquema se versiona con migraciones: <b>v1.0</b> init (tenants, users), <b>v1.1</b> tablas de pedidos y <b>v1.2</b> índice compuesto. Cada migración define su reversión (<code>down</code>) para permitir rollbacks seguros.</p>
+
+<h2>4. Seguridad en dos capas</h2>
+<ol>
+  <li><b>Autenticación (¿quién eres?):</b> <code>POST /api/login</code> emite un token Sanctum; el middleware <code>auth:sanctum</code> rechaza con <b>401</b> cualquier petición sin token válido. El login tiene límite de 10 intentos por minuto.</li>
+  <li><b>Aislamiento multitenant (¿qué puedes ver?):</b> el middleware <code>IdentificarTenant</code> toma el <code>tenant_id</code> del usuario autenticado (403 si no tiene) y lo inyecta como contexto global. El trait <code>BelongsToTenant</code> añade a toda consulta Eloquent el filtro <code>WHERE tenant_id = ?</code> y asigna el tenant al crear registros. Por eso un pedido de otra empresa responde <b>404</b>: para esa empresa simplemente no existe.</li>
+</ol>
+<p>El middleware de tenant se registra con prioridad antes de <code>SubstituteBindings</code>, de modo que el route model binding de <code>/pedidos/{pedido}</code> ya se resuelve filtrado por tenant. La prueba automatizada verifica esta regla: sin ella, otra empresa podía leer el pedido (se comprobó que la prueba falla).</p>
+
+<h2>5. Flujo de procesamiento de un pedido</h2>
+<ol>
+  <li>Recepción de <code>POST /api/pedidos</code> con payload JSON.</li>
+  <li>El middleware valida el token Sanctum.</li>
+  <li>El middleware inyecta el aislamiento por <code>tenant_id</code>.</li>
+  <li>El Service Container inyecta <code>PedidoService</code> en el controlador, que abre una transacción SQL y bloquea las filas de inventario con <code>SELECT … FOR UPDATE</code> (gestión de concurrencia: dos pedidos simultáneos no pueden vender el mismo stock).</li>
+  <li>Eloquent valida el stock, lo descuenta, inserta el pedido y sus ítems; PostgreSQL calcula el total. Si algo falla se hace rollback completo (422).</li>
+  <li>Commit en PostgreSQL, respuesta <b>201</b> y despacho del job de notificación a la cola.</li>
+</ol>
+
+<h2>6. Máquina de estados del pedido</h2>
+<table>
+  <tr><th>Estado</th><th>Significado</th><th>Puede pasar a</th></tr>
+  <tr><td>pendiente</td><td>Solicitud inicial recibida</td><td>pagado, cancelado</td></tr>
+  <tr><td>pagado</td><td>Transacción financiera validada (pasarela simulada)</td><td>procesando, cancelado</td></tr>
+  <tr><td>procesando</td><td>Preparación del inventario físico</td><td>enviado, cancelado</td></tr>
+  <tr><td>enviado</td><td>Entregado al operador logístico</td><td>— (final)</td></tr>
+  <tr><td>cancelado</td><td>Anulación controlada: devuelve el stock reservado</td><td>— (final)</td></tr>
+</table>
+<p>Las transiciones se definen en el enum <code>EstadoPedido</code>. Una transición no permitida responde 422; repetir el mismo estado es idempotente (no cambia nada ni vuelve a notificar).</p>
+
+<h2>7. API RESTful</h2>
+<table>
+  <tr><th>Método</th><th>Ruta</th><th>Descripción</th><th>Respuestas</th></tr>
+  <tr><td>POST</td><td><code>/api/login</code></td><td>Emite token</td><td>200, 401, 422, 429</td></tr>
+  <tr><td>POST</td><td><code>/api/pedidos</code></td><td>Crear transacción</td><td>201, 401, 422</td></tr>
+  <tr><td>GET</td><td><code>/api/pedidos/{id}</code></td><td>Leer detalle</td><td>200, 401, 404</td></tr>
+  <tr><td>PUT</td><td><code>/api/pedidos/{id}/estado</code></td><td>Avanzar flujo</td><td>200, 401, 404, 422</td></tr>
+  <tr><td>GET</td><td><code>/api/pedidos</code></td><td>Listar (paginado)</td><td>200, 401</td></tr>
+</table>
+
+<h2>8. Estructura del código</h2>
+<table>
+  <tr><th>Archivo</th><th>Rol</th></tr>
+  <tr><td><code>routes/api.php</code></td><td>Rutas, login y grupo protegido</td></tr>
+  <tr><td><code>app/Http/Middleware/IdentificarTenant.php</code></td><td>Middleware de aislamiento</td></tr>
+  <tr><td><code>app/Models/Concerns/BelongsToTenant.php</code></td><td>Scope global del ORM por tenant</td></tr>
+  <tr><td><code>app/Http/Controllers/PedidoController.php</code></td><td>Controlador REST y validación de entrada</td></tr>
+  <tr><td><code>app/Services/PedidoService.php</code></td><td>Lógica de negocio transaccional</td></tr>
+  <tr><td><code>app/Enums/EstadoPedido.php</code></td><td>Máquina de estados</td></tr>
+  <tr><td><code>app/Jobs/NotificarPedido.php</code></td><td>Notificación asíncrona</td></tr>
+  <tr><td><code>database/migrations/</code></td><td>Esquema versionado</td></tr>
+  <tr><td><code>tests/Feature/PedidoFlowTest.php</code></td><td>Prueba del flujo completo</td></tr>
+</table>
+
+<h2>9. Ejecución</h2>
+<p>Requisito: Docker Desktop. Desde la raíz del repositorio:</p>
+<p><code>docker compose up -d --build</code> → <code>docker compose exec app php artisan db:seed</code></p>
+<p>La API queda en <code>http://localhost:8000/api</code>. Usuarios de prueba (contraseña <code>password</code>): <code>ana@andina.test</code> (Tienda Andina) y <code>luis@pacifico.test</code> (Comercial Pacífico). Pruebas: <code>docker compose exec app php artisan test</code>.</p>
+
+<h2>10. Evidencias de funcionamiento</h2>
+<p>Las siguientes capturas corresponden a una ejecución real del sistema levantado con Docker sobre PostgreSQL, partiendo de una base de datos vacía.</p>
+<div class="ev"><h3>Captura 1. Servicios levantados con Docker Compose</h3><p>Tres contenedores: PostgreSQL 17 (db), la API Laravel (app) y el worker de colas (queue).</p><img src="capturas/01-contenedores.png"></div><div class="ev"><h3>Captura 2. Migraciones versionadas aplicadas</h3><p>Historial del esquema: v1.0 init (tenants y usuarios), v1.1 tablas de pedidos, v1.2 índice compuesto.</p><img src="capturas/02-migraciones.png"></div><div class="ev"><h3>Captura 3. Esquema de la tabla pedidos en PostgreSQL</h3><p>Claves foráneas a tenants y users, restricción CHECK de estados válidos e índice (tenant_id, estado).</p><img src="capturas/03-esquema-pedidos.png"></div><div class="ev"><h3>Captura 4. Rutas de la API RESTful</h3><p>Login público con límite de intentos; rutas de pedidos protegidas por auth:sanctum + tenant.</p><img src="capturas/04-rutas.png"></div><div class="ev"><h3>Captura 5. Pruebas automatizadas</h3><p>Prueba de funcionalidad del flujo completo: 401, creación, rollback por stock, máquina de estados, cancelación y aislamiento multitenant.</p><img src="capturas/05-pruebas.png"></div><div class="ev"><h3>Captura 6. Autenticación: emisión de token (Sanctum)</h3><p>El usuario de la empresa Tienda Andina inicia sesión y recibe un token stateless.</p><img src="capturas/06-login.png"></div><div class="ev"><h3>Captura 7. Capa 1: petición sin token → 401</h3><p>El middleware auth:sanctum bloquea la petición antes de llegar al controlador.</p><img src="capturas/07-sin-token.png"></div><div class="ev"><h3>Captura 8. Crear pedido → 201 Created</h3><p>Transacción SQL: bloquea el inventario (SELECT … FOR UPDATE), descuenta stock, inserta cabecera e ítems y calcula el total en PostgreSQL. Estado inicial: pendiente.</p><img src="capturas/08-crear-pedido.png"></div><div class="ev"><h3>Captura 9. Validación de inventario → 422 y rollback</h3><p>Si no hay stock suficiente la transacción se revierte completa: no se crea el pedido ni se modifica el inventario.</p><img src="capturas/09-sin-stock.png"></div><div class="ev"><h3>Captura 10. Máquina de estados: transición inválida → 422</h3><p>Un pedido pendiente no puede saltar directamente a enviado.</p><img src="capturas/10-transicion-invalida.png"></div><div class="ev"><h3>Captura 11. Máquina de estados: pendiente → pagado → procesando → enviado</h3><p>Cada avance válido responde 200 y encola una notificación al cliente.</p><img src="capturas/11-avance-estados.png"></div><div class="ev"><h3>Captura 12. Cancelación controlada: devuelve el stock</h3><p>Se crea un pedido de 5 teclados (stock queda en 45) y al cancelarlo el stock vuelve a su valor original.</p><img src="capturas/12-cancelacion.png"></div><div class="ev"><h3>Captura 13. Capa 2: aislamiento multitenant</h3><p>Un usuario de otra empresa (Comercial Pacífico) no puede ver el pedido de Tienda Andina (404), su listado está vacío y no puede comprar productos ajenos (422).</p><img src="capturas/13-aislamiento.png"></div><div class="ev"><h3>Captura 14. Listado de pedidos del tenant</h3><p>GET /pedidos devuelve solo los pedidos de la empresa del token, paginados.</p><img src="capturas/14-listado.png"></div><div class="ev"><h3>Captura 15. Estado persistido en PostgreSQL</h3><p>Pedidos e inventario tras el flujo, consultados directamente en la base de datos. El id 2 no existe: lo consumió el pedido rechazado por falta de stock, cuya transacción se revirtió por completo (las secuencias de PostgreSQL no retroceden).</p><img src="capturas/15-base-datos.png"></div><div class="ev"><h3>Captura 16. Integridad delegada a PostgreSQL</h3><p>Aunque se salte la aplicación, la base de datos rechaza un stock negativo gracias a la restricción CHECK.</p><img src="capturas/16-integridad.png"></div><div class="ev"><h3>Captura 17. Background jobs: worker de Laravel Queues</h3><p>Las notificaciones se procesan fuera de la petición HTTP, en el contenedor queue.</p><img src="capturas/17-cola.png"></div><div class="ev"><h3>Captura 18. Notificación asíncrona al cliente</h3><p>Correos generados por el job (mailer &#x27;log&#x27; en desarrollo; en producción se configura SMTP).</p><img src="capturas/18-correos.png"></div>
+
+<h2>11. Conclusiones</h2>
+<ul>
+  <li>Laravel orquesta el enrutamiento y la lógica; los middlewares blindan el perímetro con dos capas (identidad y tenant).</li>
+  <li>PostgreSQL garantiza transacciones ACID: un pedido sin stock no deja rastro, y las restricciones CHECK protegen la integridad incluso fuera de la aplicación.</li>
+  <li>El bloqueo de filas (<code>FOR UPDATE</code>) resuelve la concurrencia sobre el inventario.</li>
+  <li>El ORM con scope global aplica el aislamiento multitenant de forma automática en todas las consultas.</li>
+  <li>Las colas desacoplan las notificaciones y mantienen respuestas HTTP rápidas.</li>
+  <li>Docker y las migraciones hacen que el despliegue sea reproducible.</li>
+</ul>
+<p><b>Mejoras futuras:</b> integración con una pasarela de pago real, generación de facturas PDF en un job, y Row-Level Security nativa de PostgreSQL como segunda barrera de aislamiento.</p>
+
+</body>
+</html>
