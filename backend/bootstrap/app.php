@@ -21,11 +21,17 @@ return Application::configure(basePath: dirname(__DIR__))
             before: \Illuminate\Routing\Middleware\SubstituteBindings::class,
             prepend: \App\Http\Middleware\IdentificarTenant::class,
         );
+
+        // Es una API sin página de login: a un invitado se le responde 401 en JSON, no se le redirige.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(fn (\Illuminate\Auth\AuthenticationException $e) => response()->json(
+            ['message' => 'No autenticado. Envía el token en el header Authorization: Bearer <token>.'], 401));
 
         // 404 genérico: no revela nombres internos de modelos.
         $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) => $request->is('api', 'api/*')
