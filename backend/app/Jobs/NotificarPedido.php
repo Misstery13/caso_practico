@@ -6,6 +6,7 @@ use App\Models\Pedido;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Notificación asíncrona al cliente: la respuesta HTTP no espera al correo.
@@ -22,10 +23,18 @@ class NotificarPedido implements ShouldQueue
     public function handle(): void
     {
         $user = $this->pedido->user;
+        $factura = GenerarFactura::ruta($this->pedido);
+        $adjuntar = $this->estado === 'pagado' && Storage::exists($factura);
 
         Mail::raw(
-            "Hola {$user->name}, tu pedido #{$this->pedido->id} ahora está: {$this->estado}. Total: {$this->pedido->total}",
-            fn ($m) => $m->to($user->email)->subject("Pedido #{$this->pedido->id}: {$this->estado}"),
+            "Hola {$user->name}, tu pedido #{$this->pedido->id} ahora está: {$this->estado}. Total: {$this->pedido->total}"
+                .($adjuntar ? "\nAdjuntamos tu factura en PDF." : ''),
+            function ($m) use ($user, $factura, $adjuntar) {
+                $m->to($user->email)->subject("Pedido #{$this->pedido->id}: {$this->estado}");
+                if ($adjuntar) {
+                    $m->attach(Storage::path($factura), ['as' => "factura-pedido-{$this->pedido->id}.pdf"]);
+                }
+            },
         );
     }
 }

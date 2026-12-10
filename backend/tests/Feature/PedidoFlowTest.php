@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\GenerarFactura;
 use App\Jobs\NotificarPedido;
+use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PedidoFlowTest extends TestCase
@@ -21,6 +24,7 @@ class PedidoFlowTest extends TestCase
     public function test_flujo_completo_de_pedido(): void
     {
         Queue::fake();
+        Storage::fake();
         $ana = User::factory()->create();
         $laptop = Producto::create(['tenant_id' => $ana->tenant_id, 'nombre' => 'Laptop', 'precio' => 850, 'stock' => 10]);
         $mouse = Producto::create(['tenant_id' => $ana->tenant_id, 'nombre' => 'Mouse', 'precio' => 15.50, 'stock' => 5]);
@@ -45,8 +49,17 @@ class PedidoFlowTest extends TestCase
 
         // Máquina de estados: salto inválido => 422; avance válido; idempotente
         $this->withHeaders($h)->putJson("/api/pedidos/$id/estado", ['estado' => 'enviado'])->assertUnprocessable();
+        $this->withHeaders($h)->getJson("/api/pedidos/$id/factura")->assertNotFound();
         $this->withHeaders($h)->putJson("/api/pedidos/$id/estado", ['estado' => 'pagado'])->assertOk()->assertJsonPath('estado', 'pagado');
         $this->withHeaders($h)->putJson("/api/pedidos/$id/estado", ['estado' => 'pagado'])->assertOk();
+
+        // Al pagar se encola la factura PDF (encadenada con la notificación); al ejecutarse, se puede descargar.
+        Queue::assertPushed(GenerarFactura::class, 1);
+        (new GenerarFactura(Pedido::find($id)))->handle();
+        $this->withHeaders($h)->get("/api/pedidos/$id/factura")->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // Catálogo: solo los productos del tenant
+        $this->withHeaders($h)->getJson('/api/productos')->assertJsonCount(2);
 
         // Cancelar devuelve el stock
         $this->withHeaders($h)->putJson("/api/pedidos/$id/estado", ['estado' => 'cancelado'])->assertOk();
@@ -60,6 +73,8 @@ class PedidoFlowTest extends TestCase
         $this->withHeaders($hl)->getJson("/api/pedidos/$id")->assertNotFound();
         $this->withHeaders($hl)->putJson("/api/pedidos/$id/estado", ['estado' => 'cancelado'])->assertNotFound();
         $this->withHeaders($hl)->getJson('/api/pedidos')->assertJsonCount(0, 'data');
+        $this->withHeaders($hl)->getJson('/api/productos')->assertJsonCount(0);
+        $this->withHeaders($hl)->get("/api/pedidos/$id/factura")->assertNotFound();
         $this->withHeaders($hl)->postJson('/api/pedidos', ['items' => [['producto_id' => $laptop->id, 'cantidad' => 1]]])
             ->assertUnprocessable();
     }

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoPedido;
+use App\Jobs\GenerarFactura;
 use App\Models\Pedido;
 use App\Services\PedidoService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class PedidoController extends Controller
@@ -38,6 +40,18 @@ class PedidoController extends Controller
     public function show(Pedido $pedido)
     {
         return $pedido->load('items.producto');
+    }
+
+    // GET /api/pedidos/{id}/factura  (la genera el Job GenerarFactura al pagar)
+    public function factura(Pedido $pedido)
+    {
+        $ruta = GenerarFactura::ruta($pedido);
+
+        if (! Storage::exists($ruta)) {
+            return response()->json(['message' => 'La factura aún no está disponible: se genera en segundo plano cuando el pedido pasa a pagado.'], 404);
+        }
+
+        return Storage::download($ruta, "factura-pedido-{$pedido->id}.pdf");
     }
 
     // PUT /api/pedidos/{id}/estado

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\EstadoPedido;
+use App\Jobs\GenerarFactura;
 use App\Jobs\NotificarPedido;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\User;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -87,7 +89,10 @@ class PedidoService
         });
 
         if ($pedido->wasChanged('estado')) {
-            NotificarPedido::dispatch($pedido, $nuevo->value);
+            // Al pagar: primero se genera la factura PDF y luego se notifica con ella adjunta.
+            $nuevo === EstadoPedido::Pagado
+                ? Bus::chain([new GenerarFactura($pedido), new NotificarPedido($pedido, $nuevo->value)])->dispatch()
+                : NotificarPedido::dispatch($pedido, $nuevo->value);
         }
 
         return $pedido->load('items.producto');
