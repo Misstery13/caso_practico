@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Frontend SPA: una sola página que habla con la API solo por JSON + token.
+Route::view('/', 'app');
