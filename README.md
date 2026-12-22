@@ -2,21 +2,78 @@
 
 API REST multitenant (SaaS) para procesar pedidos en línea: autenticación por token, aislamiento por empresa (ORM + Row Level Security de PostgreSQL), control de inventario transaccional, máquina de estados, facturas PDF y notificaciones en cola. Incluye un frontend SPA que consume la API.
 
-## Ejecutar
+## Despliegue en una máquina limpia
 
-Requisito: Docker Desktop.
+Requisito: Docker Desktop (o Docker Engine + Compose v2). No hace falta PHP, Composer ni PostgreSQL en el equipo.
 
 ```powershell
+git clone https://github.com/Misstery13/caso_practico.git
+cd caso_practico
+copy .env.example .env        # Linux/macOS: cp .env.example .env
 docker compose up -d --build
-docker compose exec app php artisan db:seed
+docker compose ps             # los 5 servicios deben quedar (healthy)
+docker compose exec app php artisan db:seed --force   # datos de demostración
 ```
 
-El primer arranque instala las dependencias de Composer y crea `backend/.env` automáticamente (tarda unos minutos).
+No hay que editar código ni el `.env`: la `APP_KEY` se genera sola en el primer arranque y las migraciones corren automáticamente.
 
 Frontend en `http://localhost:8000` y API en `http://localhost:8000/api`. Usuarios de prueba (contraseña `password`):
 `ana@andina.test` (Tienda Andina, productos 1-3) y `luis@pacifico.test` (Comercial Pacífico, productos 4-5).
 
-Pruebas: `docker compose exec app php artisan test`
+## Arquitectura de red y puertos
+
+```mermaid
+flowchart LR
+    host(["Host / navegador"]) -- "localhost:8000" --> web
+    subgraph red_backend["red_backend (bridge privada)"]
+        web["web<br/>Nginx sin root :8080"] -- "FastCGI app:9000" --> app["app<br/>Laravel PHP-FPM"]
+        app -- "db:5432" --> db[("db<br/>PostgreSQL 17")]
+        app -- "redis:6379" --> redis[("redis<br/>Redis 8")]
+        queue["queue<br/>queue:work"] -- "db:5432" --> db
+        queue -- "redis:6379" --> redis
+    end
+    db --- v1[("pg_data")]
+    redis --- v2[("redis_data")]
+    app & queue --- v3[("app_storage")]
+```
+
+| Servicio | Imagen | Puerto en el host | Usuario | Healthcheck |
+|---|---|---|---|---|
+| `web` | `Dockerfile` etapa `web` (nginx-unprivileged) | **8000 → 8080** (único) | `nginx` | `GET /up` |
+| `app` | `Dockerfile` etapa `runtime` (php-fpm-alpine) | ninguno | `appuser` | puerto FPM 9000 |
+| `queue` | misma imagen que `app` | ninguno | `appuser` | proceso `queue:work` |
+| `db` | `postgres:17-alpine` | ninguno (`expose: 5432`) | `postgres` | `pg_isready -U -d` |
+| `redis` | `redis:8-alpine` (con contraseña) | ninguno (`expose: 6379`) | `redis` | `redis-cli ping` |
+
+Medidas de endurecimiento:
+
+- **Secretos fuera del repositorio:** todo va en `.env` (inyectado con `env_file`), que está en `.gitignore`. En Git solo existe `.env.example`, con valores de demostración.
+- **Dockerfile multi-etapa:** `builder` compila `pdo_pgsql`, `redis`, `pcntl` y `opcache` e instala Composer con `--no-dev --optimize`; `runtime` solo copia el código, `vendor/` y las extensiones. La imagen pasó de 841 MB a 210 MB.
+- **Sin root:** API y worker corren como `appuser`. El código es de `root` y solo lectura; `appuser` solo escribe en `storage/` y `bootstrap/cache/`. Nginx usa la imagen *unprivileged*.
+- **Contenedores limitados:** `cap_drop: [ALL]`, `no-new-privileges` e `init: true` en `web`, `app` y `queue`.
+- **Red y puertos:** PostgreSQL y Redis no publican puertos; solo se alcanzan por nombre DNS dentro de `red_backend`.
+- **Persistencia:** volúmenes nombrados `pg_data`, `redis_data` (AOF activado) y `app_storage` (facturas PDF compartidas entre API y worker). Sin *bind mounts* de código.
+- **Resiliencia:** `restart: unless-stopped` en todos los servicios y `depends_on` con `condition: service_healthy`.
+- **Producción:** `APP_ENV=production`, `APP_DEBUG=false`, `php.ini-production`, `expose_php=Off`, `server_tokens off`, cabeceras `X-Frame-Options` y `X-Content-Type-Options`, y tokens Sanctum que caducan (`SANCTUM_EXPIRATION`).
+
+## Verificación
+
+```powershell
+docker compose exec app whoami; docker compose exec app id      # appuser, no root
+docker compose exec queue whoami                                  # appuser
+docker compose port db 5432                                       # error: sin puerto publicado
+Test-NetConnection localhost -Port 6379                           # TcpTestSucceeded : False
+docker compose logs -f queue                                      # GenerarFactura / NotificarPedido DONE
+docker compose stats --no-stream
+docker compose down; docker compose up -d                         # los pedidos siguen en PostgreSQL
+```
+
+Pruebas automatizadas (necesitan las dependencias de desarrollo, que no van en la imagen):
+
+```powershell
+docker build --target builder -t caso_practico-builder .
+docker run --rm -v "${PWD}/backend:/app" -w /app caso_practico-builder sh -c "composer install -q && php artisan test"
+```
 
 ## Informe y evidencias
 
@@ -52,7 +109,7 @@ Las rutas de pedidos y productos exigen el header `Authorization: Bearer <token>
 | Inyección de dependencias / Service Container | `PedidoService` inyectado en `PedidoController` |
 | Transacción ACID + concurrencia | `PedidoService`: `DB::transaction` + `SELECT … FOR UPDATE` sobre el inventario |
 | Máquina de estados | `app/Enums/EstadoPedido.php`; cancelar devuelve el stock; repetir el mismo estado es idempotente |
-| Jobs y colas: correos y facturas PDF | `app/Jobs/GenerarFactura.php` (Dompdf) encadenado con `app/Jobs/NotificarPedido.php`; servicio `queue` en `docker-compose.yml` (correo en `storage/logs/laravel.log`, mailer `log`) |
+| Jobs y colas: correos y facturas PDF | `app/Jobs/GenerarFactura.php` (Dompdf) encadenado con `app/Jobs/NotificarPedido.php`; servicio `queue` en `compose.yaml`, cola en Redis (el correo sale en `docker compose logs`, mailer `log`) |
 | Prueba del flujo | `tests/Feature/PedidoFlowTest.php` |
 
 ## Simplificaciones

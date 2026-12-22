@@ -10,6 +10,7 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     // Dos empresas cliente para demostrar el aislamiento. Contraseña de prueba: "password".
+    // Idempotente: ejecutarlo dos veces no duplica datos.
     public function run(): void
     {
         $empresas = [
@@ -18,12 +19,13 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($empresas as $nombre => [$usuario, $email, $productos]) {
-            $tenant = Tenant::create(['nombre' => $nombre]);
+            $tenant = Tenant::firstOrCreate(['nombre' => $nombre]);
 
-            User::factory()->create(['tenant_id' => $tenant->id, 'name' => $usuario, 'email' => $email]);
+            // Sin factories (requieren Faker, que es dependencia de desarrollo y no va en la imagen).
+            User::firstOrCreate(['email' => $email], ['tenant_id' => $tenant->id, 'name' => $usuario, 'password' => 'password']);
 
             foreach ($productos as [$producto, $precio, $stock]) {
-                Producto::create(['tenant_id' => $tenant->id, 'nombre' => $producto, 'precio' => $precio, 'stock' => $stock]);
+                Producto::firstOrCreate(['tenant_id' => $tenant->id, 'nombre' => $producto], ['precio' => $precio, 'stock' => $stock]);
             }
         }
     }

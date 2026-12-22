@@ -1,0 +1,4 @@
+# LF siempre: el Dockerfile incluye un script sh que falla con finales CRLF al clonar en Windows.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

@@ -1,0 +1,25 @@
+# Solo entra al build el código de backend/; todo lo demás queda fuera de la imagen.
+.git
+.env
+.env.*
+docs
+*.md
+compose.yaml
+Dockerfile
+
+backend/.env
+backend/.env.*
+backend/vendor
+backend/node_modules
+backend/tests
+backend/phpunit.xml
+backend/.phpunit.result.cache
+backend/.editorconfig
+backend/bootstrap/cache/*.php
+backend/storage/logs/*
+backend/storage/app/private/*
+backend/storage/framework/testing/*
+backend/storage/framework/views/*
+backend/storage/framework/sessions/*
+backend/storage/framework/cache/data/*
+!backend/storage/**/.gitignore

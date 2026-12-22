@@ -1,0 +1,97 @@
+# Perfil endurecido: sin bind mounts de código, sin puertos de BD/Redis hacia el host,
+# procesos sin root y todas las credenciales en .env (copiado de .env.example).
+
+x-endurecido: &endurecido
+  restart: unless-stopped
+  init: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  networks: [red_backend]
+
+services:
+  # Único punto de entrada HTTP (Nginx sin root) -> http://localhost:8000
+  web:
+    <<: *endurecido
+    build: { context: ., target: web }
+    ports: ["8000:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/up"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      app: { condition: service_healthy }
+
+  # API Laravel (PHP-FPM). Al arrancar ejecuta las migraciones.
+  app:
+    <<: *endurecido
+    build: { context: ., target: runtime }
+    image: caso_practico-api:latest
+    env_file: .env
+    volumes: [app_storage:/var/www/html/storage]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # Worker de Laravel Queues: facturas PDF y correos, leídos desde Redis.
+  queue:
+    <<: *endurecido
+    build: { context: ., target: runtime }
+    image: caso_practico-api:latest
+    command: ["php", "artisan", "queue:work", "redis", "--tries=3"]
+    env_file: .env
+    volumes: [app_storage:/var/www/html/storage]
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f queue:work >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      app: { condition: service_healthy }
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [red_backend]
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?Falta .env (copia .env.example a .env)}
+      POSTGRES_USER: ${DB_USERNAME:?Falta .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta .env}
+    expose: ["5432"]
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    networks: [red_backend]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Falta .env}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    expose: ["6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  red_backend:
+    driver: bridge
+
+volumes:
+  pg_data:
+  redis_data:
+  app_storage:
