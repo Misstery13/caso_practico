@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<title>Ficha de Identificación y Validación Cruzada – Diana Lucía Melena Santander</title><style>
+body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:10.5pt;line-height:1.45;margin:0}
+h1{font-size:21pt;margin:0 0 8px;color:#1e3a8a}
+h2{font-size:14pt;color:#1e3a8a;border-bottom:2px solid #1e3a8a;padding-bottom:3px;margin-top:18px;break-after:avoid}
+h3{font-size:11pt;margin:12px 0 4px;break-after:avoid}
+p{margin:5px 0}
+code{font-family:Consolas,monospace;background:#eef2f7;padding:1px 4px;border-radius:3px;font-size:9pt}
+table{border-collapse:collapse;width:100%;margin:6px 0;font-size:9pt;break-inside:auto}
+tr{break-inside:avoid}
+th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#e0e7ff}
+.ficha td:first-child{width:38%;font-weight:600;background:#f8fafc}
+.pend{color:#6b7280;font-style:italic}
+.term{background:#1e1e1e;border-radius:7px;margin:6px 0 10px;break-inside:avoid;overflow:hidden}
+.term .bar{background:#323232;padding:5px 10px;font-size:8.5pt;color:#d4d4d4}
+.term .bar i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#ff5f56}
+.term .bar i:nth-child(2){background:#ffbd2e}.term .bar i:nth-child(3){background:#27c93f}
+.term .bar span{margin-left:6px}
+.term pre{margin:0;padding:8px 12px;color:#e5e5e5;font-family:Consolas,monospace;font-size:7.8pt;line-height:1.35;white-space:pre-wrap;word-break:break-all}
+.term .cmd{color:#4ec9b0}
+.portada{min-height:120mm;margin-bottom:6mm}
+.portada .sub{font-size:12.5pt;color:#374151;margin-bottom:14px}
+.salto{break-before:page}
+.captura{border:1.5px dashed #94a3b8;background:#f8fafc;color:#475569;padding:16px;margin:6px 0;text-align:center;font-size:9.5pt}
+svg text{font-family:'Segoe UI',Arial,sans-serif}
+@page{size:A4;margin:16mm 15mm}
+</style></head><body>
+<h1>Ficha de Identificación y Validación Cruzada</h1>
+<p>U4 T1 – Endurecimiento y Orquestación Segura de Backend Laravel con Docker Compose</p>
+
+<table class="ficha">
+<tr><th>Campo</th><th>Dato registrado</th></tr>
+<tr><td>Autor del proyecto / informe</td><td>Diana Lucía Melena Santander</td></tr>
+<tr><td>URL del repositorio propio</td><td><a href="https://github.com/Misstery13/caso_practico">https://github.com/Misstery13/caso_practico</a> (rama <code>main</code>)</td></tr>
+<tr><td>Revisor asignado <i>(quien desplegó mi proyecto en máquina ajena)</i></td><td>Oscar Gonzabay</td></tr>
+<tr><td>Estudiante verificado <i>(a quien le realicé el despliegue y auditoría)</i></td><td><span class="pend">Pendiente:</span> por asignar (persona distinta al revisor)</td></tr>
+<tr><td>URL del repositorio verificado</td><td><span class="pend">Pendiente:</span> por asignar</td></tr>
+<tr><td>Entorno de despliegue limpio</td><td><span class="pend">Pendiente:</span> lo registra Oscar Gonzabay al desplegar el proyecto en su equipo</td></tr>
+</table>
+<h2>2. Lista de cotejo de verificación cruzada (auditoría al compañero)</h2>
+<p>Matriz llenada después de clonar y ejecutar en mi equipo el repositorio del estudiante verificado. Cada ítem marcado como <b>Sí</b> se respalda con al menos una captura de terminal legible.</p>
+
+<table>
+<tr><th>N.°</th><th>Criterio de auditoría</th><th>Verificación / evidencia técnica</th><th style="width:9%">Cumple (Sí/No)</th><th style="width:22%">Observaciones</th></tr>
+<tr><td>1</td><td><b>Estructura declarativa y secretos</b></td><td><code>compose.yaml</code> define <code>services</code>, <code>networks</code>, <code>volumes</code> y <code>env_file</code>. El repositorio incluye <code>.env.example</code> y no expone archivos <code>.env</code> ni credenciales reales.</td><td></td><td></td></tr><tr><td>2</td><td><b>Despliegue limpio reproducible</b></td><td>Al clonar y copiar <code>.env.example</code> a <code>.env</code>, el proyecto levanta sin editar código fuente mediante <code>docker compose up -d --build</code>.</td><td></td><td></td></tr><tr><td>3</td><td><b>Multi-stage build optimizado</b></td><td>El <code>Dockerfile</code> separa fase de compilación y <i>runtime</i>, incluye <code>.dockerignore</code> y excluye herramientas de compilación y dependencias de desarrollo.</td><td></td><td></td></tr><tr><td>4</td><td><b>Ejecución sin usuario root</b></td><td><code>docker compose exec -it &lt;api/worker&gt; whoami</code> e <code>id</code> confirman un usuario no privilegiado; los permisos de escritura se limitan a los directorios requeridos por Laravel.</td><td></td><td></td></tr><tr><td>5</td><td><b>Red aislada y cierre de puertos</b></td><td>PostgreSQL (5432) y Redis (6379) usan <code>expose:</code> o red bridge interna sin <code>ports:</code>. Un intento de conexión desde el host es rechazado, mientras la API conecta por nombre DNS interno.</td><td></td><td></td></tr><tr><td>6</td><td><b>Persistencia con volúmenes nombrados</b></td><td>PostgreSQL y Redis usan volúmenes nombrados (sin <i>bind mounts</i> de código). Tras <code>docker compose down</code> y <code>docker compose up -d</code>, los registros creados permanecen intactos.</td><td></td><td></td></tr><tr><td>7</td><td><b>Healthchecks y orden de arranque</b></td><td>PostgreSQL (<code>pg_isready</code>), Redis (<code>redis-cli ping</code>) y la API muestran <code>healthy</code> en <code>docker compose ps</code>; la API y el Worker dependen de BD/Redis con <code>condition: service_healthy</code>.</td><td></td><td></td></tr><tr><td>8</td><td><b>Reinicio automático (resiliencia)</b></td><td>Los servicios críticos tienen política <code>restart</code>; tras forzar la detención de un contenedor, Docker lo reinicia automáticamente y recupera el servicio.</td><td></td><td></td></tr><tr><td>9</td><td><b>Flujo E2E y diagnóstico en vivo</b></td><td>Autenticación Sanctum/JWT con contexto Tenant operativa; <code>POST /pedidos/</code> y <code>PUT /pedidos/{id}/estado</code> responden correctamente; <code>docker compose logs -f</code> evidencia Background Jobs y <code>docker compose stats</code> muestra consumo estable.</td><td></td><td></td></tr>
+</table>
+<p><b>Resultado de la auditoría realizada:</b></p>
+<p>☐ <b>Aprobado:</b> despliega limpio en máquina ajena y cumple todos los controles.<br>
+☐ <b>Aprobado con observaciones:</b> levanta, con incumplimientos menores detallados en observaciones.<br>
+☐ <b>No reproducible / Rechazado:</b> falla en máquina limpia o incumple reglas críticas (puertos de BD abiertos, root o secretos expuestos).</p>
+<p><b>Resumen técnico del auditor (3 a 5 líneas):</b> <span class="pend">Pendiente:</span> se completa al terminar la auditoría (hallazgos, tamaño final de la imagen y mejoras recomendadas).</p>
+<p><b>Evidencias (una captura de terminal por cada ítem marcado Sí):</b></p>
+<div class="captura"><span class="pend">Pendiente:</span> capturas del despliegue del proyecto del compañero en mi equipo: <code>docker compose up -d --build</code>, <code>ps</code>, <code>exec whoami/id</code>, prueba de puertos, <code>logs -f</code>, <code>stats</code>, flujo E2E y persistencia tras <code>down</code>/<code>up -d</code>.</div>
+</body></html>

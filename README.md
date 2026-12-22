@@ -77,7 +77,9 @@ docker run --rm -v "${PWD}/backend:/app" -w /app caso_practico-builder sh -c "co
 
 ## Informe y evidencias
 
-- Informe: [docs/Informe_Caso_Practico_Backend_Pedidos.pdf](docs/Informe_Caso_Practico_Backend_Pedidos.pdf)
+- Informe U3 T4: [docs/Informe_Caso_Practico_Backend_Pedidos.pdf](docs/Informe_Caso_Practico_Backend_Pedidos.pdf)
+- Informe U4 T1 (Docker endurecido): [docs/Informe_U4_Docker_Endurecido.pdf](docs/Informe_U4_Docker_Endurecido.pdf)
+- Ficha de verificación cruzada: [docs/Ficha_Verificacion_Cruzada.pdf](docs/Ficha_Verificacion_Cruzada.pdf)
 - Capturas de una ejecución real: [docs/capturas/](docs/capturas/)
 
 ## Endpoints

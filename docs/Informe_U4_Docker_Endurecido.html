@@ -1,0 +1,261 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<title>U4 T1 – Endurecimiento y orquestación segura con Docker Compose</title><style>
+body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:10.5pt;line-height:1.45;margin:0}
+h1{font-size:21pt;margin:0 0 8px;color:#1e3a8a}
+h2{font-size:14pt;color:#1e3a8a;border-bottom:2px solid #1e3a8a;padding-bottom:3px;margin-top:18px;break-after:avoid}
+h3{font-size:11pt;margin:12px 0 4px;break-after:avoid}
+p{margin:5px 0}
+code{font-family:Consolas,monospace;background:#eef2f7;padding:1px 4px;border-radius:3px;font-size:9pt}
+table{border-collapse:collapse;width:100%;margin:6px 0;font-size:9pt;break-inside:auto}
+tr{break-inside:avoid}
+th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:top}
+th{background:#e0e7ff}
+.ficha td:first-child{width:38%;font-weight:600;background:#f8fafc}
+.pend{color:#6b7280;font-style:italic}
+.term{background:#1e1e1e;border-radius:7px;margin:6px 0 10px;break-inside:avoid;overflow:hidden}
+.term .bar{background:#323232;padding:5px 10px;font-size:8.5pt;color:#d4d4d4}
+.term .bar i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#ff5f56}
+.term .bar i:nth-child(2){background:#ffbd2e}.term .bar i:nth-child(3){background:#27c93f}
+.term .bar span{margin-left:6px}
+.term pre{margin:0;padding:8px 12px;color:#e5e5e5;font-family:Consolas,monospace;font-size:7.8pt;line-height:1.35;white-space:pre-wrap;word-break:break-all}
+.term .cmd{color:#4ec9b0}
+.portada{min-height:120mm;margin-bottom:6mm}
+.portada .sub{font-size:12.5pt;color:#374151;margin-bottom:14px}
+.salto{break-before:page}
+.captura{border:1.5px dashed #94a3b8;background:#f8fafc;color:#475569;padding:16px;margin:6px 0;text-align:center;font-size:9.5pt}
+svg text{font-family:'Segoe UI',Arial,sans-serif}
+@page{size:A4;margin:16mm 15mm}
+</style></head><body>
+
+<div class="portada">
+<h1>U4 T1 – Endurecimiento y Orquestación Segura de Backend Laravel con Docker Compose</h1>
+<div class="sub">Framework Programación Web · Séptimo semestre · Ingeniería en Software (FACSISTEL – UPSE)<br>
+Proyecto base: backend de pedidos multitenant (Laravel 13 + PostgreSQL 17), tarea U3 T4</div>
+<h2 style="margin-top:6px">Ficha de identificación y validación cruzada</h2>
+
+<table class="ficha">
+<tr><th>Campo</th><th>Dato registrado</th></tr>
+<tr><td>Autor del proyecto / informe</td><td>Diana Lucía Melena Santander</td></tr>
+<tr><td>URL del repositorio propio</td><td><a href="https://github.com/Misstery13/caso_practico">https://github.com/Misstery13/caso_practico</a> (rama <code>main</code>)</td></tr>
+<tr><td>Revisor asignado <i>(quien desplegó mi proyecto en máquina ajena)</i></td><td>Oscar Gonzabay</td></tr>
+<tr><td>Estudiante verificado <i>(a quien le realicé el despliegue y auditoría)</i></td><td><span class="pend">Pendiente:</span> por asignar (persona distinta al revisor)</td></tr>
+<tr><td>URL del repositorio verificado</td><td><span class="pend">Pendiente:</span> por asignar</td></tr>
+<tr><td>Entorno de despliegue limpio</td><td><span class="pend">Pendiente:</span> lo registra Oscar Gonzabay al desplegar el proyecto en su equipo</td></tr>
+</table>
+</div>
+
+<h2>Sección A – Auditoría y endurecimiento propio</h2>
+<h3>A.1 Diagnóstico inicial y correcciones (antes vs. después)</h3>
+<p>Se auditó el <code>Dockerfile</code> y el <code>docker-compose.yml</code> entregados en la U3 T4. Cada hallazgo y su corrección:</p>
+<table><tr><th style="width:15%">Aspecto</th><th style="width:38%">Antes (U3 T4)</th><th>Después (U4 T1)</th></tr><tr><td><b>Credenciales</b></td><td><code>POSTGRES_PASSWORD: secret</code> escrito en <code>docker-compose.yml</code>; <code>DB_PASSWORD=secret</code> en <code>.env.example</code>.</td><td>Todo en <code>.env</code> (en <code>.gitignore</code>) inyectado con <code>env_file</code>; <code>compose.yaml</code> usa <code>${VAR:?}</code> y falla si falta. <code>.env.example</code> solo trae valores de demostración.</td></tr><tr><td><b>APP_KEY</b></td><td>Se generaba dentro de <code>backend/.env</code>, montado desde el host.</td><td>Nunca va en Git: si <code>APP_KEY</code> está vacía se genera una vez y se guarda (permisos 600) en el volumen <code>app_storage</code>, compartida por API y worker.</td></tr><tr><td><b>Usuario de ejecución</b></td><td><code>root</code> (imagen sin directiva <code>USER</code>).</td><td><code>appuser</code> (uid 100) en API y worker; <code>nginx</code> (uid 101) en web. Código de <code>root</code> y solo lectura; escritura solo en <code>storage/</code> y <code>bootstrap/cache/</code>.</td></tr><tr><td><b>Imagen</b></td><td>Una etapa <code>php:8.4-cli</code> con git, unzip, libpq-dev y compiladores: <b>841 MB</b> (sin contar <code>vendor/</code>, que se montaba aparte).</td><td>Multi-etapa: <code>builder</code> → <code>runtime</code> php-fpm-alpine <b>210 MB</b> con código y <code>vendor/</code> incluidos (−75 %); <code>web</code> 91 MB.</td></tr><tr><td><b>Dependencias</b></td><td><code>composer install</code> con dependencias de desarrollo (PHPUnit, Faker, Pail…) en cada arranque, descargadas de internet.</td><td><code>composer install --no-dev</code> + <code>dump-autoload --optimize</code> en el build; el arranque no descarga nada.</td></tr><tr><td><b>Servidor HTTP</b></td><td><code>php artisan serve</code> (servidor de desarrollo).</td><td>Nginx (imagen <i>unprivileged</i>) + PHP-FPM, <code>server_tokens off</code>, cabeceras <code>X-Frame-Options</code>, <code>X-Content-Type-Options</code>, <code>Referrer-Policy</code>.</td></tr><tr><td><b>Código fuente</b></td><td><i>Bind mount</i> <code>./backend:/app</code> en app y queue.</td><td>Copiado dentro de la imagen; ningún <i>bind mount</i> de código.</td></tr><tr><td><b>Puertos al host</b></td><td>PostgreSQL publicado en <code>5433</code> y la app en <code>8000</code>.</td><td>Solo <code>8000→8080</code> (web). PostgreSQL y Redis únicamente con <code>expose</code>.</td></tr><tr><td><b>Redis / colas</b></td><td>No existía; la cola usaba la tabla <code>jobs</code> de PostgreSQL.</td><td>Redis 8 con contraseña (<code>requirepass</code>) y AOF: cola de Background Jobs, caché y sesiones.</td></tr><tr><td><b>Red</b></td><td>Red <i>default</i> implícita.</td><td>Red <code>red_backend</code> declarada con <code>driver: bridge</code>.</td></tr><tr><td><b>Persistencia</b></td><td>Solo <code>pgdata</code>; las facturas PDF vivían en la carpeta del host.</td><td>Volúmenes nombrados <code>pg_data</code>, <code>redis_data</code> y <code>app_storage</code>.</td></tr><tr><td><b>Healthchecks y orden</b></td><td>db y app; el worker sin sonda; la app no esperaba a Redis.</td><td>Sonda en los 5 servicios; app y queue con <code>depends_on … service_healthy</code> de db y redis.</td></tr><tr><td><b>Reinicio</b></td><td>Solo el worker tenía <code>restart</code>.</td><td><code>restart: unless-stopped</code> en todos; <code>init: true</code> para reenviar señales.</td></tr><tr><td><b>Privilegios del contenedor</b></td><td>Por defecto.</td><td><code>cap_drop: [ALL]</code> y <code>no-new-privileges</code> en web, app y queue.</td></tr><tr><td><b>Modo de la app</b></td><td><code>APP_ENV=local</code>, <code>APP_DEBUG=true</code>, <code>LOG_LEVEL=debug</code>.</td><td><code>production</code>, <code>APP_DEBUG=false</code>, <code>php.ini-production</code>, <code>expose_php=Off</code>, logs a stderr.</td></tr><tr><td><b>Tokens Sanctum</b></td><td>No caducaban (<code>expiration =&gt; null</code>).</td><td>Caducan según <code>SANCTUM_EXPIRATION</code> (480 min).</td></tr><tr><td><b>Build</b></td><td>Sin <code>.dockerignore</code>.</td><td><code>.dockerignore</code> excluye <code>.git</code>, <code>.env</code>, <code>vendor</code>, <code>tests</code>, <code>docs</code>, logs y facturas locales; <code>.gitattributes</code> fuerza LF para que el build funcione al clonar en Windows.</td></tr></table>
+
+<h3>A.2 Arquitectura resultante</h3>
+
+<svg viewBox="0 0 720 250" width="100%" xmlns="http://www.w3.org/2000/svg" font-size="11">
+ <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#334155"/></marker></defs>
+ <rect x="10" y="95" width="95" height="44" rx="6" fill="#f1f5f9" stroke="#334155"/><text x="57" y="114" text-anchor="middle" font-weight="600">Host</text><text x="57" y="129" text-anchor="middle">navegador / curl</text>
+ <rect x="135" y="12" width="575" height="228" rx="10" fill="#eff6ff" stroke="#1e3a8a" stroke-dasharray="6 4"/><text x="148" y="30" fill="#1e3a8a" font-weight="600">red_backend (driver bridge, privada · DNS por nombre de servicio)</text>
+ <line x1="105" y1="117" x2="168" y2="117" stroke="#334155" marker-end="url(#a)"/><text x="108" y="108" font-size="10" fill="#b91c1c" font-weight="600">:8000 (único)</text>
+ <rect x="170" y="92" width="110" height="50" rx="6" fill="#fff" stroke="#334155"/><text x="225" y="112" text-anchor="middle" font-weight="600">web</text><text x="225" y="127" text-anchor="middle">Nginx · uid 101 · :8080</text>
+ <line x1="280" y1="117" x2="338" y2="117" stroke="#334155" marker-end="url(#a)"/><text x="284" y="108" font-size="10">app:9000</text>
+ <rect x="340" y="62" width="125" height="50" rx="6" fill="#fff" stroke="#334155"/><text x="402" y="82" text-anchor="middle" font-weight="600">app (API)</text><text x="402" y="97" text-anchor="middle">PHP-FPM · appuser</text>
+ <rect x="340" y="150" width="125" height="50" rx="6" fill="#fff" stroke="#334155"/><text x="402" y="170" text-anchor="middle" font-weight="600">queue (worker)</text><text x="402" y="185" text-anchor="middle">queue:work · appuser</text>
+ <rect x="560" y="52" width="130" height="50" rx="6" fill="#fff" stroke="#334155"/><text x="625" y="72" text-anchor="middle" font-weight="600">db · PostgreSQL 17</text><text x="625" y="87" text-anchor="middle">expose 5432 · pg_data</text>
+ <rect x="560" y="160" width="130" height="50" rx="6" fill="#fff" stroke="#334155"/><text x="625" y="180" text-anchor="middle" font-weight="600">redis · Redis 8</text><text x="625" y="195" text-anchor="middle">expose 6379 · redis_data</text>
+ <line x1="465" y1="82" x2="558" y2="77" stroke="#334155" marker-end="url(#a)"/><line x1="465" y1="97" x2="558" y2="178" stroke="#334155" marker-end="url(#a)"/>
+ <line x1="465" y1="168" x2="558" y2="90" stroke="#334155" marker-end="url(#a)"/><line x1="465" y1="182" x2="558" y2="185" stroke="#334155" marker-end="url(#a)"/>
+ <text x="402" y="135" text-anchor="middle" font-size="10" fill="#475569">volumen compartido app_storage</text>
+</svg>
+<p>El único puerto publicado es el 8000 del servicio <code>web</code>. La API, el worker, PostgreSQL y Redis se comunican por nombre de servicio dentro de <code>red_backend</code>. El <code>Dockerfile</code> tiene tres etapas: <code>builder</code> (compila <code>pdo_pgsql</code>, <code>redis</code>, <code>pcntl</code> y <code>opcache</code> e instala Composer sin dependencias de desarrollo), <code>runtime</code> (php-fpm-alpine con un usuario <code>appuser</code>, sin compiladores ni Composer) y <code>web</code> (Nginx sin root con la carpeta <code>public/</code>).</p>
+
+<h3>A.3 Evidencias del despliegue limpio en el equipo propio</h3>
+<p>Todas las salidas son reales y salen de una copia limpia del repositorio, sin <code>vendor/</code>, sin <code>.env</code>, sin volúmenes previos y sin caché de build.</p>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Entorno</span></div><pre>Host: DESKTOP-Q2DUIRD   Usuario: DIANA MAIN
+Microsoft Windows 10 Pro 10.0.19045
+Docker Engine 29.6.1 · Docker Compose v5.3.0
+Copia limpia del repositorio (sin vendor/, sin .env, sin volúmenes ni caché de build)
+2026-12-21 19:54</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>cp .env.example .env &amp;&amp; docker compose up -d --build</span></div><pre><span class="cmd">$ copy .env.example .env; docker compose up -d --build</span>
+ Container caso_practico-app-1 Created 
+ Container caso_practico-app-1 Healthy 
+ Container caso_practico-app-1 Started 
+ Container caso_practico-db-1 Created 
+ Container caso_practico-db-1 Healthy 
+ Container caso_practico-db-1 Started 
+ Container caso_practico-queue-1 Created 
+ Container caso_practico-queue-1 Started 
+ Container caso_practico-redis-1 Created 
+ Container caso_practico-redis-1 Healthy 
+ Container caso_practico-redis-1 Started 
+ Container caso_practico-web-1 Created 
+ Container caso_practico-web-1 Started 
+ Image caso_practico-api:latest Built 
+ Image caso_practico-web Built 
+ Network caso_practico_red_backend Created 
+ Volume caso_practico_app_storage Created 
+ Volume caso_practico_pg_data Created 
+ Volume caso_practico_redis_data Created</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>docker compose ps: los 5 servicios healthy; solo web publica puerto</span></div><pre><span class="cmd">$ docker compose ps --format &quot;table {{.Service}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}&quot;</span>
+SERVICE   IMAGE                      STATUS                    PORTS
+app       caso_practico-api:latest   Up 26 seconds (healthy)   9000/tcp
+db        postgres:17-alpine         Up 32 seconds (healthy)   5432/tcp
+queue     caso_practico-api:latest   Up 20 seconds (healthy)   9000/tcp
+redis     redis:8-alpine             Up 32 seconds (healthy)   6379/tcp
+web       caso_practico-web          Up 20 seconds (healthy)   0.0.0.0:8000-&gt;8080/tcp, [::]:8000-&gt;8080/tcp</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Reducción de tamaño: imagen original (antes) vs. multi-etapa</span></div><pre><span class="cmd">$ docker images   # caso_practico-antes = Dockerfile original de la U3 T4</span>
+REPOSITORY:TAG                             SIZE
+caso_practico-api:latest                   210MB
+caso_practico-web:latest                   91.1MB
+caso_practico-antes:latest                 841MB</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Verificación non-root en API, worker y web</span></div><pre><span class="cmd">$ docker compose exec &lt;app|queue|web&gt; whoami; docker compose exec &lt;app|queue|web&gt; id</span>
+== app
+appuser
+uid=100(appuser) gid=101(appuser) groups=101(appuser)
+== queue
+appuser
+uid=100(appuser) gid=101(appuser) groups=101(appuser)
+== web
+nginx
+uid=101(nginx) gid=101(nginx) groups=101(nginx)</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Permisos mínimos: appuser no puede escribir en el código, solo en storage/</span></div><pre><span class="cmd">$ docker compose exec app sh -c &quot;ls -ld . app storage bootstrap/cache; touch x; touch app/x; touch storage/x&quot;</span>
+drwxr-xr-x    1 root     root          4096 Dec 22 00:54 /var/www/html
+drwxr-xr-x    8 root     root          4096 Dec 22 00:54 /var/www/html/app
+drwxr-xr-x    1 appuser  appuser       4096 Dec 22 01:00 /var/www/html/bootstrap/cache
+drwxr-xr-x    5 appuser  appuser       4096 Dec 22 00:57 /var/www/html/storage
+touch: /var/www/html/x: Permission denied
+touch: /var/www/html/app/x: Permission denied
+storage/x creado (permitido)</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Cierre de puertos 5432/6379 hacia el host y comunicación interna por DNS</span></div><pre><span class="cmd">$ docker compose port db 5432; docker compose port redis 6379</span>
+invalid IP:0      &lt;- db no tiene puerto publicado en el host
+invalid IP:0      &lt;- redis no tiene puerto publicado en el host
+
+<span class="cmd">$ Test-NetConnection 127.0.0.1 -Port 6379</span>
+RemotePort       : 6379
+TcpTestSucceeded : False
+
+<span class="cmd">$ docker inspect -f &#x27;{{json .HostConfig.PortBindings}}&#x27; caso_practico-db-1 / caso_practico-redis-1</span>
+db PortBindings={}
+redis PortBindings={}
+
+<span class="cmd">$ docker compose exec app php -r &#x27;... fsockopen(&quot;db&quot;,5432); fsockopen(&quot;redis&quot;,6379) ...&#x27;   # DNS interno</span>
+db (172.26.0.3):5432 -&gt; conecta
+redis (172.26.0.2):6379 -&gt; conecta</pre></div>
+<p><b>Nota:</b> en el equipo de la autora el puerto 5432 del host está ocupado por un PostgreSQL instalado directamente en Windows (proceso <code>postgres.exe</code>), ajeno a Docker. Por eso el cierre se demuestra con <code>docker compose port</code> y <code>PortBindings={}</code>: el contenedor <code>db</code> no publica ningún puerto.</p>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Migraciones ejecutadas automáticamente al arrancar y datos de demostración</span></div><pre><span class="cmd">$ docker compose exec app php artisan migrate:status   # las migraciones corren solas al arrancar la API</span>
+
+  Migration name .............................................. Batch / Status  
+  0001_01_01_000000_create_users_table ............................... [1] Ran  
+  0001_01_01_000001_create_cache_table ............................... [1] Ran  
+  0001_01_01_000002_create_jobs_table ................................ [1] Ran  
+  2026_12_09_000001_create_productos_pedidos_tables .................. [1] Ran  
+  2026_12_09_000002_add_tenant_estado_index_to_pedidos ............... [1] Ran  
+  2026_12_09_000003_enable_row_level_security ........................ [1] Ran  
+  2026_12_09_035158_create_personal_access_tokens_table .............. [1] Ran  
+
+<span class="cmd">$ docker compose exec app php artisan db:seed --force</span>
+   INFO  Seeding database.</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Flujo E2E: token Sanctum, contexto tenant, creación de pedido y transición de estado</span></div><pre><span class="cmd">$ curl -X POST http://localhost:8000/api/login -d {&quot;email&quot;:&quot;ana@andina.test&quot;,&quot;password&quot;:&quot;password&quot;}</span>
+{&quot;token&quot;:&quot;1|P3LM…(oculto)&quot;,&quot;tenant_id&quot;:1,&quot;empresa&quot;:&quot;Tienda Andina&quot;}
+
+<span class="cmd">$ curl -X POST http://localhost:8000/api/pedidos -H &quot;Authorization: Bearer &lt;token&gt;&quot; -d {&quot;items&quot;:[{&quot;producto_id&quot;:1,&quot;cantidad&quot;:1},{&quot;producto_id&quot;:2,&quot;cantidad&quot;:3}]}</span>
+{&quot;id&quot;: 1, &quot;tenant_id&quot;: 1, &quot;estado&quot;: &quot;pendiente&quot;, &quot;total&quot;: &quot;896.50&quot;}
+HTTP 201
+
+<span class="cmd">$ curl -X PUT http://localhost:8000/api/pedidos/1/estado -d {&quot;estado&quot;:&quot;pagado&quot;}</span>
+{&quot;id&quot;: 1, &quot;estado&quot;: &quot;pagado&quot;, &quot;total&quot;: &quot;896.50&quot;}
+HTTP 200
+
+<span class="cmd">$ curl http://localhost:8000/api/pedidos/1/factura</span>
+HTTP 200  application/pdf  19910 bytes
+
+<span class="cmd">$ curl http://localhost:8000/api/pedidos   (sin token)</span>
+{&quot;message&quot;:&quot;No autenticado. Env\u00eda el token en el header Authorization: Bearer &lt;token&gt;.&quot;}  HTTP 401</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>docker compose logs queue: Background Jobs procesados desde Redis</span></div><pre><span class="cmd">$ docker compose logs -f queue</span>
+  2026-12-21 19:58:50 App\Jobs\NotificarPedido ....................... RUNNING
+  2026-12-21 19:58:50 App\Jobs\NotificarPedido .................. 42.91ms DONE
+  2026-12-21 19:58:50 App\Jobs\GenerarFactura ........................ RUNNING
+  2026-12-21 19:58:50 App\Jobs\GenerarFactura .................. 157.16ms DONE
+  2026-12-21 19:58:50 App\Jobs\NotificarPedido ....................... RUNNING
+  2026-12-21 19:58:50 App\Jobs\NotificarPedido ................... 5.06ms DONE</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Redis exige contraseña (ping sin auth = NOAUTH)</span></div><pre><span class="cmd">$ docker compose exec redis redis-cli ping   # sin contraseña</span>
+NOAUTH Authentication required.
+<span class="cmd">$ docker compose exec redis sh -c &#x27;REDISCLI_AUTH=$REDIS_PASSWORD redis-cli info keyspace&#x27;</span>
+# Keyspace
+db1:keys=2,expires=2,avg_ttl=55480,subexpiry=0</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>docker compose stats --no-stream: consumo de recursos</span></div><pre><span class="cmd">$ docker compose stats --no-stream</span>
+NAME                    CPU %     MEM USAGE / LIMIT     NET I/O
+caso_practico-queue-1   0.00%     57.1MiB / 15.58GiB    24.1kB / 83.2kB
+caso_practico-web-1     0.00%     14.77MiB / 15.58GiB   40.8kB / 35.1kB
+caso_practico-app-1     0.01%     42.82MiB / 15.58GiB   62.9kB / 106kB
+caso_practico-db-1      0.03%     39.86MiB / 15.58GiB   71.2kB / 57.1kB
+caso_practico-redis-1   0.19%     6.047MiB / 15.58GiB   86.1kB / 17.7kB</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Persistencia: el pedido sobrevive a docker compose down / up -d</span></div><pre><span class="cmd">$ docker compose exec db psql -U pedidos_app -d pedidos -c &quot;select id, tenant_id, estado, total from pedidos&quot;</span>
+ id | tenant_id | estado | total  
+----+-----------+--------+--------
+  1 |         1 | pagado | 896.50
+(1 row)
+
+<span class="cmd">$ docker compose down</span>
+ Container caso_practico-queue-1 Removed 
+ Container caso_practico-web-1 Removed 
+ Container caso_practico-app-1 Removed 
+ Container caso_practico-db-1 Removed 
+ Container caso_practico-redis-1 Removed 
+ Network caso_practico_red_backend Removed 
+<span class="cmd">$ docker compose up -d</span>
+ Container caso_practico-db-1 Started 
+ Container caso_practico-redis-1 Started 
+ Container caso_practico-app-1 Started 
+ Container caso_practico-web-1 Started 
+ Container caso_practico-queue-1 Started 
+<span class="cmd">$ docker compose exec db psql -U pedidos_app -d pedidos -c &quot;select id, tenant_id, estado, total from pedidos&quot;</span>
+ id | tenant_id | estado | total  
+----+-----------+--------+--------
+  1 |         1 | pagado | 896.50
+(1 row)
+
+<span class="cmd">$ docker volume ls   # volúmenes nombrados (caso_practico_pgdata es el volumen viejo de la U3 T4)</span>
+caso_practico_app_storage
+caso_practico_pg_data
+caso_practico_pgdata
+caso_practico_redis_data</pre></div>
+<div class="term"><div class="bar"><i></i><i></i><i></i><span>Resiliencia: caída abrupta de PostgreSQL y del worker; Docker los reinicia solo</span></div><pre><span class="cmd">$ docker inspect -f &#x27;RestartCount={{.RestartCount}}&#x27; caso_practico-db-1 caso_practico-queue-1</span>
+db antes:   RestartCount=0  Status=running
+queue antes:   RestartCount=0  Status=running
+<span class="cmd">$ docker compose exec -u postgres db pg_ctl stop -D /var/lib/postgresql/data -m immediate # caída abrupta de PostgreSQL</span>
+<span class="cmd">$ docker compose exec queue sh -c &#x27;kill -9 $(pgrep -f queue:work)&#x27;   # caída abrupta del worker</span>
+waiting for server to shut down....
+<span class="cmd">$ docker compose ps</span>
+SERVICE   STATUS
+app       Up 31 seconds (healthy)
+db        Up 3 seconds (health: starting)
+queue     Up 3 seconds (health: starting)
+redis     Up 37 seconds (healthy)
+web       Up 25 seconds (healthy)
+<span class="cmd">$ (20 s después) docker inspect ...</span>
+db después: RestartCount=1  Status=running  Health=healthy
+queue después: RestartCount=1  Status=running  Health=healthy</pre></div>
+
+<h2 class="salto">Sección B – Evidencia del despliegue propio en máquina ajena</h2>
+<p>Despliegue realizado por el revisor <b>Oscar Gonzabay</b> en su equipo, siguiendo únicamente el README: <code>git clone</code> → <code>copy .env.example .env</code> → <code>docker compose up -d --build</code>.</p>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>whoami</code> / <code>hostname</code> (usuario y equipo distintos) y <code>docker compose up -d --build</code></div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>docker compose ps</code> con los 5 servicios healthy y sin puertos de PostgreSQL/Redis</div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>docker compose exec app whoami</code> e <code>id</code>, <code>docker compose logs queue</code> y <code>docker compose stats</code></div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: prueba E2E (login → POST /api/pedidos → PUT /api/pedidos/{id}/estado) y persistencia tras <code>down</code>/<code>up -d</code></div>
+
+<h2 class="salto">Sección C – Acta de verificación realizada a un compañero</h2>
+<p>Estudiante verificado: <span class="pend">Pendiente:</span> por asignar (distinto al revisor) · Repositorio: <span class="pend">Pendiente:</span> por asignar · Entorno: <span class="pend">Pendiente:</span> por registrar</p>
+
+<table>
+<tr><th>N.°</th><th>Criterio de auditoría</th><th>Verificación / evidencia técnica</th><th style="width:9%">Cumple (Sí/No)</th><th style="width:22%">Observaciones</th></tr>
+<tr><td>1</td><td><b>Estructura declarativa y secretos</b></td><td><code>compose.yaml</code> define <code>services</code>, <code>networks</code>, <code>volumes</code> y <code>env_file</code>. El repositorio incluye <code>.env.example</code> y no expone archivos <code>.env</code> ni credenciales reales.</td><td></td><td></td></tr><tr><td>2</td><td><b>Despliegue limpio reproducible</b></td><td>Al clonar y copiar <code>.env.example</code> a <code>.env</code>, el proyecto levanta sin editar código fuente mediante <code>docker compose up -d --build</code>.</td><td></td><td></td></tr><tr><td>3</td><td><b>Multi-stage build optimizado</b></td><td>El <code>Dockerfile</code> separa fase de compilación y <i>runtime</i>, incluye <code>.dockerignore</code> y excluye herramientas de compilación y dependencias de desarrollo.</td><td></td><td></td></tr><tr><td>4</td><td><b>Ejecución sin usuario root</b></td><td><code>docker compose exec -it &lt;api/worker&gt; whoami</code> e <code>id</code> confirman un usuario no privilegiado; los permisos de escritura se limitan a los directorios requeridos por Laravel.</td><td></td><td></td></tr><tr><td>5</td><td><b>Red aislada y cierre de puertos</b></td><td>PostgreSQL (5432) y Redis (6379) usan <code>expose:</code> o red bridge interna sin <code>ports:</code>. Un intento de conexión desde el host es rechazado, mientras la API conecta por nombre DNS interno.</td><td></td><td></td></tr><tr><td>6</td><td><b>Persistencia con volúmenes nombrados</b></td><td>PostgreSQL y Redis usan volúmenes nombrados (sin <i>bind mounts</i> de código). Tras <code>docker compose down</code> y <code>docker compose up -d</code>, los registros creados permanecen intactos.</td><td></td><td></td></tr><tr><td>7</td><td><b>Healthchecks y orden de arranque</b></td><td>PostgreSQL (<code>pg_isready</code>), Redis (<code>redis-cli ping</code>) y la API muestran <code>healthy</code> en <code>docker compose ps</code>; la API y el Worker dependen de BD/Redis con <code>condition: service_healthy</code>.</td><td></td><td></td></tr><tr><td>8</td><td><b>Reinicio automático (resiliencia)</b></td><td>Los servicios críticos tienen política <code>restart</code>; tras forzar la detención de un contenedor, Docker lo reinicia automáticamente y recupera el servicio.</td><td></td><td></td></tr><tr><td>9</td><td><b>Flujo E2E y diagnóstico en vivo</b></td><td>Autenticación Sanctum/JWT con contexto Tenant operativa; <code>POST /pedidos/</code> y <code>PUT /pedidos/{id}/estado</code> responden correctamente; <code>docker compose logs -f</code> evidencia Background Jobs y <code>docker compose stats</code> muestra consumo estable.</td><td></td><td></td></tr>
+</table>
+<p><b>Resultado de la auditoría realizada:</b></p>
+<p>☐ <b>Aprobado:</b> despliega limpio en máquina ajena y cumple todos los controles.<br>
+☐ <b>Aprobado con observaciones:</b> levanta, con incumplimientos menores detallados en observaciones.<br>
+☐ <b>No reproducible / Rechazado:</b> falla en máquina limpia o incumple reglas críticas (puertos de BD abiertos, root o secretos expuestos).</p>
+<p><b>Resumen técnico del auditor (3 a 5 líneas):</b> <span class="pend">Pendiente:</span> se completa al terminar la auditoría (hallazgos, tamaño final de la imagen y mejoras recomendadas).</p>
+<p><b>Evidencias (una captura de terminal por cada ítem marcado Sí):</b></p>
+<div class="captura"><span class="pend">Pendiente:</span> capturas del despliegue del proyecto del compañero en mi equipo: <code>docker compose up -d --build</code>, <code>ps</code>, <code>exec whoami/id</code>, prueba de puertos, <code>logs -f</code>, <code>stats</code>, flujo E2E y persistencia tras <code>down</code>/<code>up -d</code>.</div>
+
+</body></html>
