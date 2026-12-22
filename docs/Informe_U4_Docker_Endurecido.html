@@ -37,10 +37,10 @@ Proyecto base: backend de pedidos multitenant (Laravel 13 + PostgreSQL 17), tare
 <tr><th>Campo</th><th>Dato registrado</th></tr>
 <tr><td>Autor del proyecto / informe</td><td>Diana Lucía Melena Santander</td></tr>
 <tr><td>URL del repositorio propio</td><td><a href="https://github.com/Misstery13/caso_practico">https://github.com/Misstery13/caso_practico</a> (rama <code>main</code>)</td></tr>
-<tr><td>Revisor asignado <i>(quien desplegó mi proyecto en máquina ajena)</i></td><td>Oscar Gonzabay</td></tr>
+<tr><td>Revisor asignado <i>(quien desplegó mi proyecto en máquina ajena)</i></td><td>Said Pinto</td></tr>
 <tr><td>Estudiante verificado <i>(a quien le realicé el despliegue y auditoría)</i></td><td><span class="pend">Pendiente:</span> por asignar (persona distinta al revisor)</td></tr>
 <tr><td>URL del repositorio verificado</td><td><span class="pend">Pendiente:</span> por asignar</td></tr>
-<tr><td>Entorno de despliegue limpio</td><td><span class="pend">Pendiente:</span> lo registra Oscar Gonzabay al desplegar el proyecto en su equipo</td></tr>
+<tr><td>Entorno de despliegue limpio</td><td><span class="pend">Pendiente:</span> lo registra Said Pinto al desplegar el proyecto en su equipo</td></tr>
 </table>
 </div>
 
@@ -237,11 +237,11 @@ db después: RestartCount=1  Status=running  Health=healthy
 queue después: RestartCount=1  Status=running  Health=healthy</pre></div>
 
 <h2 class="salto">Sección B – Evidencia del despliegue propio en máquina ajena</h2>
-<p>Despliegue realizado por el revisor <b>Oscar Gonzabay</b> en su equipo, siguiendo únicamente el README: <code>git clone</code> → <code>copy .env.example .env</code> → <code>docker compose up -d --build</code>.</p>
-<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>whoami</code> / <code>hostname</code> (usuario y equipo distintos) y <code>docker compose up -d --build</code></div>
-<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>docker compose ps</code> con los 5 servicios healthy y sin puertos de PostgreSQL/Redis</div>
-<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: <code>docker compose exec app whoami</code> e <code>id</code>, <code>docker compose logs queue</code> y <code>docker compose stats</code></div>
-<div class="captura"><span class="pend">Pendiente:</span> captura de Oscar Gonzabay: prueba E2E (login → POST /api/pedidos → PUT /api/pedidos/{id}/estado) y persistencia tras <code>down</code>/<code>up -d</code></div>
+<p>Despliegue realizado por el revisor <b>Said Pinto</b> en su equipo, siguiendo únicamente el README: <code>git clone</code> → <code>copy .env.example .env</code> → <code>docker compose up -d --build</code>.</p>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Said Pinto: <code>whoami</code> / <code>hostname</code> (usuario y equipo distintos) y <code>docker compose up -d --build</code></div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Said Pinto: <code>docker compose ps</code> con los 5 servicios healthy y sin puertos de PostgreSQL/Redis</div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Said Pinto: <code>docker compose exec app whoami</code> e <code>id</code>, <code>docker compose logs queue</code> y <code>docker compose stats</code></div>
+<div class="captura"><span class="pend">Pendiente:</span> captura de Said Pinto: prueba E2E (login → POST /api/pedidos → PUT /api/pedidos/{id}/estado) y persistencia tras <code>down</code>/<code>up -d</code></div>
 
 <h2 class="salto">Sección C – Acta de verificación realizada a un compañero</h2>
 <p>Estudiante verificado: <span class="pend">Pendiente:</span> por asignar (distinto al revisor) · Repositorio: <span class="pend">Pendiente:</span> por asignar · Entorno: <span class="pend">Pendiente:</span> por registrar</p>
